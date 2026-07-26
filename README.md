@@ -1,0 +1,1 @@
+A full-stack Persistent CRUD Task Manager that allows users to create, view, update, and delete tasks with data stored in a database. Features include task prioritization, status tracking, due dates, search/filter functionality, and RESTful APIs for efficient task management.
