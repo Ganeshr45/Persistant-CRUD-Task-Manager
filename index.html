@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskVault — Persistent Task Manager</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-icon">◈</span>
+    <span class="brand-name">TaskVault</span>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-item active" data-view="dashboard">
+      <span class="nav-icon">▦</span> Dashboard
+    </button>
+    <button class="nav-item" data-view="tasks">
+      <span class="nav-icon">≡</span> All Tasks
+    </button>
+    <button class="nav-item" data-view="new">
+      <span class="nav-icon">+</span> New Task
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="file-badge">
+      <span class="file-icon">⬡</span>
+      <div>
+        <div class="file-label">Storage</div>
+        <div class="file-path">{{ file_path }}</div>
+      </div>
+    </div>
+    {% if error %}
+    <div class="err-badge">⚠ {{ error }}</div>
+    {% endif %}
+  </div>
+</aside>
+
+<main class="main">
+
+  <div class="view active" id="view-dashboard">
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-sub">File-persisted task overview</p>
+      </div>
+      <button class="btn btn-primary" onclick="switchView('new')">+ New Task</button>
+    </header>
+
+    <div class="stat-row" id="statRow">
+      <div class="stat-card"><div class="stat-num" id="s-total">—</div><div class="stat-lbl">Total</div></div>
+      <div class="stat-card accent-blue"><div class="stat-num" id="s-pending">—</div><div class="stat-lbl">Pending</div></div>
+      <div class="stat-card accent-yellow"><div class="stat-num" id="s-progress">—</div><div class="stat-lbl">In Progress</div></div>
+      <div class="stat-card accent-green"><div class="stat-num" id="s-done">—</div><div class="stat-lbl">Completed</div></div>
+      <div class="stat-card accent-red"><div class="stat-num" id="s-high">—</div><div class="stat-lbl">High Priority</div></div>
+    </div>
+
+    <div class="dash-grid">
+      <section class="panel">
+        <h2 class="panel-title">Recent Tasks</h2>
+        <div id="recentList" class="task-list"></div>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">Priority Breakdown</h2>
+        <div id="priorityBreakdown" class="breakdown-list"></div>
+        <h2 class="panel-title" style="margin-top:28px">File I/O Log</h2>
+        <div id="ioLog" class="io-log"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="view" id="view-tasks">
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">All Tasks</h1>
+        <p class="page-sub">Read &amp; write persistent storage</p>
+      </div>
+      <button class="btn btn-primary" onclick="switchView('new')">+ New Task</button>
+    </header>
+
+    <div class="filter-bar">
+      <input class="search-input" id="searchInput" placeholder="Search tasks…" oninput="loadTasks()">
+      <select class="filter-select" id="statusFilter" onchange="loadTasks()">
+        <option value="all">All Status</option>
+        <option value="pending">Pending</option>
+        <option value="in_progress">In Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+      <select class="filter-select" id="priorityFilter" onchange="loadTasks()">
+        <option value="all">All Priority</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+    </div>
+
+    <div id="taskGrid" class="task-grid"></div>
+    <div id="emptyState" class="empty-state" style="display:none">
+      <div class="empty-icon">◌</div>
+      <p>No tasks found. <button class="link-btn" onclick="switchView('new')">Create one →</button></p>
+    </div>
+  </div>
+
+  <div class="view" id="view-new">
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">New Task</h1>
+        <p class="page-sub">Saved immediately to <code>tasks.txt</code></p>
+      </div>
+    </header>
+    <div class="form-wrap">
+      <div id="formErr" class="form-error" style="display:none"></div>
+      <div class="form-group">
+        <label class="form-label">Title <span class="req">*</span></label>
+        <input class="form-input" id="f-title" placeholder="What needs to be done?">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-input form-textarea" id="f-desc" placeholder="Details, notes, context…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Priority</label>
+          <select class="form-input" id="f-priority">
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Due Date</label>
+          <input class="form-input" id="f-due" type="date">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="clearForm()">Clear</button>
+        <button class="btn btn-primary" onclick="submitTask()">Save to File</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal()"></div>
+<div class="modal" id="taskModal">
+  <div class="modal-header">
+    <h2 class="modal-title" id="modalTitle">Edit Task</h2>
+    <button class="modal-close" onclick="closeModal()">✕</button>
+  </div>
+  <div id="modalErr" class="form-error" style="display:none"></div>
+  <div class="form-group">
+    <label class="form-label">Title <span class="req">*</span></label>
+    <input class="form-input" id="m-title">
+  </div>
+  <div class="form-group">
+    <label class="form-label">Description</label>
+    <textarea class="form-input form-textarea" id="m-desc"></textarea>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label">Priority</label>
+      <select class="form-input" id="m-priority">
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Status</label>
+      <select class="form-input" id="m-status">
+        <option value="pending">Pending</option>
+        <option value="in_progress">In Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Due Date</label>
+      <input class="form-input" id="m-due" type="date">
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-danger" id="modalDeleteBtn">Delete</button>
+    <button class="btn btn-primary" id="modalSaveBtn">Update File</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
